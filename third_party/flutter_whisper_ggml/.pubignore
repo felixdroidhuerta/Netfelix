@@ -1,0 +1,41 @@
+# Repository/CI metadata
+.git/
+.github/
+.idea/
+.vscode/
+*.iml
+
+# Local Flutter and native build output
+.dart_tool/
+**/.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+build/
+**/build/
+coverage/
+**/coverage/
+.gradle/
+**/.gradle/
+.cxx/
+**/.cxx/
+Pods/
+**/Pods/
+.symlinks/
+**/.symlinks/
+**/flutter/ephemeral/
+*.log
+*.tmp
+
+# Native build inputs
+/cmake/
+/src/
+/web/
+/tool/
+/windows/*.cpp
+/windows/*.h
+/windows/test/
+/windows/include/flutter_whisper/flutter_whisper_bridge.h
+/test/native_platform_structure_test.dart
+/test/ci_cd_structure_test.dart

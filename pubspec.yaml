@@ -1,0 +1,33 @@
+name: netfelix
+description: Netfelix para Windows y Android TV.
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.3.0
+  html: ^0.15.4
+  shared_preferences: ^2.3.5
+  path_provider: ^2.1.7
+  media_kit: ^1.2.6
+  media_kit_video: ^2.0.1
+  media_kit_libs_video: ^1.0.7
+  file_picker: ^13.6.3
+  flutter_whisper_ggml:
+    path: third_party/flutter_whisper_ggml
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/netfelix-logo.png
+    - assets/netsy-sheet.png
+

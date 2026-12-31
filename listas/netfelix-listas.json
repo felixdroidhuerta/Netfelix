@@ -1,0 +1,12 @@
+{
+  "format": "netfelix-sources",
+  "version": 1,
+  "exportedAt": "2026-12-31T00:00:00Z",
+  "sources": [
+    {
+      "name": "Prueba",
+      "url": "https://raw.githubusercontent.com/Chukymlapla/Cinexin/refs/heads/main/Cinexin",
+      "logo": "https://i.imgur.com/rnGjRi9.jpeg"
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Instalar Netfelix</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar" data-tauri-drag-region>
+      <img class="brand" src="./assets/netfelix-logo.png" alt="Netfelix" data-tauri-drag-region>
+      <span class="top-caption" data-tauri-drag-region>ASISTENTE DE INSTALACIÓN</span>
+      <button class="window-button" id="minimize" aria-label="Minimizar">−</button>
+      <button class="window-button close" id="close" aria-label="Cerrar">×</button>
+    </header>
+    <main class="layout">
+      <aside class="netsy-stage" aria-label="Netsy, tu guía">
+        <div class="stage-top"><span class="stage-rule"></span><span>CONOCE A NETSY</span></div>
+        <div class="speech" id="speech" role="status" aria-live="polite"></div>
+        <div class="stage-bottom"><span class="stage-rule"></span><span>TE ACOMPAÑO EN CADA PASO</span></div>
+      </aside>
+      <section class="content-panel">
+        <div class="progress-head">
+          <span id="step-label">PASO 01 / 04</span>
+          <div class="progress-bars" id="progress-bars" aria-label="Progreso del asistente"></div>
+        </div>
+        <div class="screen" id="screen" tabindex="-1"></div>
+        <footer class="actions" id="actions"></footer>
+      </section>
+    </main>
+  </div>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
