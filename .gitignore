@@ -52,3 +52,5 @@ app.*.map.json
 /visual-installer/launcher/payload/*.exe
 /tool/dev_mode_enabled.txt
 target/
+
+.cxx/

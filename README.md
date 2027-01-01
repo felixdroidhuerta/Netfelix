@@ -1,6 +1,6 @@
 # Netfelix
 
-Aplicación Flutter para importar, sincronizar y reproducir listas M3U y W3U. Incluye Windows y Android TV. El instalador visual está en `dist/Netfelix-Instalador-Netsy-0.1.0.exe` y la APK ARM64 en `dist/Netfelix-AndroidTV-arm64-0.1.0.apk`.
+Aplicación Flutter para importar, sincronizar y reproducir listas M3U y W3U. Incluye Windows y Android TV. El instalador visual está en `dist/Netfelix-Instalador-Netsy-0.1.0.exe` y la APK en `dist/Netfelix-AndroidTV-0.1.0.apk`; ambos se publican en las releases del repositorio.
 
 ## Funciones
 
@@ -41,7 +41,7 @@ El instalador visual usa Tauri y Rust. Muestra una interfaz propia con Netsy, pe
 
 ## Android TV
 
-La APK ARM64 para Android TV se genera con `flutter build apk --release --target-platform android-arm64 --split-per-abi`. Requiere el SDK de Android, NDK y Java 17. El lanzador incluye la categoría Android TV y la app admite listas HTTP. La APK de prueba está firmada con la clave de depuración de este equipo.
+La APK para Android TV se genera con `flutter build apk --release --target-platform android-arm,android-arm64`. Una sola APK sirve para sistemas de 32 y 64 bits (ARM) con Android 7.0 o superior; muchos televisores usan un sistema de 32 bits aunque su procesador sea de 64. Requiere el SDK de Android, NDK y Java 17. El lanzador incluye la categoría Android TV y la app admite listas HTTP. La APK de prueba está firmada con la clave de depuración de este equipo.
 
 ## Páginas de vídeo abiertas
 

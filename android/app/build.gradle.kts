@@ -37,6 +37,13 @@ android {
     }
 }
 
+androidComponents {
+    // La app se publica solo para ARM; los complementos traen restos de x86.
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.jniLibs.excludes.addAll("lib/x86/**", "lib/x86_64/**")
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
