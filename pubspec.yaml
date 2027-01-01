@@ -1,7 +1,7 @@
 name: netfelix
 description: Netfelix para Windows y Android TV.
 publish_to: none
-version: 0.1.0+3000
+version: 0.1.0+3001
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
