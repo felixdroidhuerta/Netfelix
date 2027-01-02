@@ -106,9 +106,7 @@ class LibraryTaxonomy {
   static String topic(LibraryCard card, String sourceName) {
     final title = _plain(card.title);
     final group = _plain('${card.subtitle} ${card.grouped ? card.title : ''}');
-    if (_adultGroup.hasMatch(group) || _adultTitle.hasMatch(title)) {
-      return adult;
-    }
+    if (isAdult(title, group)) return adult;
     for (final (theme, pattern) in _groupRules) {
       if (pattern.hasMatch(group)) return theme;
     }
@@ -123,6 +121,10 @@ class LibraryTaxonomy {
     }
     return other;
   }
+
+  static bool isAdult(String title, String group) =>
+      _adultGroup.hasMatch(_plain(group)) ||
+      _adultTitle.hasMatch(_plain(title));
 
   static final _adultGroup =
       RegExp(r'\bxxx\b|\badultos?\b|\badults\b|18\s*\+|\+\s*18');

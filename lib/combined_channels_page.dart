@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'combined_channels.dart';
+import 'library_taxonomy.dart';
 import 'models.dart';
 import 'playlist_repository.dart';
 
@@ -17,11 +18,15 @@ class CombinedChannelsPage extends StatefulWidget {
     required this.sources,
     required this.repository,
     required this.preferredUrl,
+    this.hideAdult = false,
   });
 
   final List<PlaylistSource> sources;
   final PlaylistRepository repository;
   final String preferredUrl;
+
+  /// Con el control parental activado no se ofrecen canales XXX.
+  final bool hideAdult;
 
   @override
   State<CombinedChannelsPage> createState() => _CombinedChannelsPageState();
@@ -86,6 +91,12 @@ class _CombinedChannelsPageState extends State<CombinedChannelsPage> {
         var entries = await widget.repository.loadCached(source.url);
         if (entries.isEmpty && !PlaylistRepository.isLocalSource(source.url)) {
           entries = (await widget.repository.sync(source.url)).entries;
+        }
+        if (widget.hideAdult) {
+          entries = entries
+              .where(
+                  (entry) => !LibraryTaxonomy.isAdult(entry.name, entry.group))
+              .toList();
         }
         CombinedChannels.addSource(_channels, source, entries);
       } catch (_) {

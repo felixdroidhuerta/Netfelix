@@ -192,4 +192,95 @@ void main() {
     expect(removed, 1);
     expect(find.text('abrir'), findsOneWidget);
   });
+
+  testWidgets('el control parental oculta XXX hasta poner la contraseña',
+      (tester) async {
+    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const list = 'https://a.org/l.m3u';
+    SharedPreferences.setMockInitialValues({
+      'sources.v1': jsonEncode([
+        {'name': 'Lista A', 'url': list},
+      ]),
+      'entries.v1.$list': jsonEncode([
+        {'name': 'Zeta', 'url': 'https://a.org/1', 'group': 'TV'},
+        {'name': 'Prohibido', 'url': 'https://a.org/2', 'group': 'XXX 18+'},
+      ]),
+      'favorites.v1': ['$list\tprohibido\txxx 18+'],
+    });
+    await tester.pumpWidget(const NetfelixApp());
+    await waitFor(tester, find.text('2 fichas · 2 enlaces'));
+    final clave = find.byKey(const ValueKey('parental-clave'));
+    final adult = find.byKey(const ValueKey('categoria-XXX'));
+    Future<void> accept() async {
+      await tester.tap(find.text('Aceptar'));
+      await tester.pumpAndSettle();
+    }
+
+    // Activarlo por primera vez obliga a definir la contraseña.
+    await tester.tap(find.byTooltip('Configuración'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    await tester.enterText(clave, '1234');
+    await tester.enterText(
+        find.byKey(const ValueKey('parental-repetir')), '9999');
+    await accept();
+    expect(find.text('Las contraseñas no coinciden.'), findsOneWidget);
+    await tester.enterText(
+        find.byKey(const ValueKey('parental-repetir')), '1234');
+    await accept();
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // No aparece en el inicio, en la búsqueda ni dentro de su lista.
+    expect(find.text('1 fichas · 1 enlaces'), findsOneWidget);
+    expect(find.text('Prohibido'), findsNothing);
+    await tester.tap(find.text('Lista A'));
+    await tester.pumpAndSettle();
+    expect(find.text('Prohibido'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'prohibido');
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('0 fichas · 0 enlaces'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pumpAndSettle();
+
+    // La categoría pide la contraseña y se cierra al salir de ella.
+    await tester.tap(adult);
+    await tester.pumpAndSettle();
+    await tester.enterText(clave, '0000');
+    await accept();
+    expect(find.text('Contraseña incorrecta.'), findsOneWidget);
+    await tester.enterText(clave, '1234');
+    await accept();
+    expect(find.text('Prohibido'), findsOneWidget);
+    await tester.tap(find.text('Todo el contenido'));
+    await tester.pumpAndSettle();
+    expect(find.text('Prohibido'), findsNothing);
+    await tester.tap(adult);
+    await tester.pumpAndSettle();
+    expect(clave, findsOneWidget);
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Prohibido'), findsNothing);
+
+    // Para quitarlo hace falta la contraseña; después queda libre.
+    await tester.tap(find.byTooltip('Configuración'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    await tester.enterText(clave, '1234');
+    await accept();
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Prohibido'), findsOneWidget);
+  });
 }

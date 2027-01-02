@@ -31,6 +31,22 @@ class PlaylistCache {
         '${folder.path}${Platform.pathSeparator}$name-${bytes.length}.json');
   }
 
+  /// Archivo con la unión de todas las listas; null sin carpeta de datos.
+  static File? get unified {
+    final folder = directory;
+    return folder == null
+        ? null
+        : File('${folder.path}${Platform.pathSeparator}todas.jsonl');
+  }
+
+  /// Cambia cuando cambia la copia guardada, sin tener que leerla.
+  static Future<String> stamp(String url) async {
+    final stat = await _file(url)?.stat();
+    return stat == null || stat.type == FileSystemEntityType.notFound
+        ? '-'
+        : '${stat.size}:${stat.modified.millisecondsSinceEpoch}';
+  }
+
   static Future<String?> read(String url) async {
     final file = _file(url);
     if (file != null && await file.exists()) return file.readAsString();

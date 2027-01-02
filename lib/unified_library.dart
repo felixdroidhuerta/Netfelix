@@ -1,10 +1,12 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:isolate';
 
 import 'combined_channels.dart';
 import 'library_cards.dart';
 import 'library_taxonomy.dart';
 import 'models.dart';
+import 'unified_snapshot.dart';
 
 /// Copia guardada de una lista, sin decodificar.
 class CachedPlaylist {
@@ -19,8 +21,25 @@ class CachedPlaylist {
 class UnifiedLibrary {
   /// Une las listas en otro hilo: con cientos de miles de enlaces tarda
   /// segundos y bloquearía la ventana.
-  static Future<List<LibraryCard>> load(List<CachedPlaylist> playlists) =>
-      Isolate.run(() => build(playlists));
+  ///
+  /// Con [snapshot] guarda además el resultado para el próximo arranque.
+  static Future<List<LibraryCard>> load(List<CachedPlaylist> playlists,
+          {File? snapshot, String signature = ''}) =>
+      Isolate.run(() {
+        final cards = build(playlists);
+        if (snapshot != null) {
+          try {
+            UnifiedSnapshot.write(snapshot, signature, cards);
+          } on FileSystemException {
+            // Sin espacio se vuelve a unir la próxima vez.
+          }
+        }
+        return cards;
+      });
+
+  static Future<List<LibraryCard>?> restore(
+          File snapshot, String signature, Map<String, Set<String>> hidden) =>
+      Isolate.run(() => UnifiedSnapshot.read(snapshot, signature, hidden));
 
   static List<LibraryCard> build(List<CachedPlaylist> playlists) {
     final merged = <String, List<CardPart>>{};

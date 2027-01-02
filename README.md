@@ -19,6 +19,9 @@ Aplicación Flutter para importar, sincronizar y reproducir listas M3U y W3U. In
 - Las fichas usan un diseño horizontal con imagen grande, título y datos en la zona inferior y acción principal a la derecha. Se organizan en un mosaico que adapta el número de columnas al ancho disponible.
 - Navegación con Inicio, TV, Películas, Series y Favoritos. Las categorías temáticas se deducen del grupo declarado por la fuente y, cuando falta, del nombre. «País» despliega todos los países, y cada uno reúne sus canales tengan o no tema. El contenido para adultos va en «XXX». Cada ficha permite corregir y guardar su sección, categoría y país.
 - «Exportar etiquetas de canales» guarda `netfelix-canales.csv`, sin URL ni credenciales, para editar en Excel las columnas Sección, Categoría y País; «Importar etiquetas de canales» aplica los cambios. La columna ID identifica cada canal y no debe modificarse. Se pueden crear categorías nuevas. Las películas no se incluyen.
+- En un televisor, un marco amarillo señala el elemento elegido con el mando. El reproductor tiene «Pantalla completa» (OK pausa o continúa, Atrás sale) y «Configuración» permite cambiar el tamaño de la interfaz del 50 al 130 %; en televisores empieza al 70 %.
+- La unión de todas las listas se guarda y solo se rehace cuando cambia alguna.
+- En «Configuración» se activa el control parental. Con él, los canales XXX no aparecen en el inicio, las listas, la búsqueda ni los favoritos, y su categoría pide la contraseña cada vez que se entra. Desactivarlo también la pide. La contraseña no se puede recuperar. No cubre los catálogos `.db`, que no están clasificados.
 - Si el servidor responde que un vídeo ya no existe (404 o 410), o la página no ofrece un vídeo compatible, el reproductor permite eliminar ese enlace de las listas.
 - La hora de la cabecera usa el reloj del equipo. No se muestran programas, horarios ni barras de progreso sin una guía EPG asociada a los canales.
 - Al abrir o previsualizar un vídeo, Netfelix guarda el idioma de las pistas de audio si está declarado y lo muestra en la ficha. Cuando falta, el reproductor ofrece «Analizar idioma»: captura una muestra corta y usa un modelo local multilingüe descargado bajo demanda. El resultado se marca como estimado y puede fallar si hay silencio o música.
@@ -41,7 +44,7 @@ El instalador visual usa Tauri y Rust. Muestra una interfaz propia con Netsy, pe
 
 ## Android TV
 
-La APK para Android TV se genera con `flutter build apk --release --target-platform android-arm,android-arm64`. Una sola APK sirve para sistemas de 32 y 64 bits (ARM) con Android 7.0 o superior; muchos televisores usan un sistema de 32 bits aunque su procesador sea de 64. Requiere el SDK de Android, NDK y Java 17. El lanzador incluye la categoría Android TV y la app admite listas HTTP. La APK de prueba está firmada con la clave de depuración de este equipo.
+Si la ruta del usuario tiene acentos, define antes `$env:PUB_CACHE = 'C:\dev\pub-cache'`, porque las herramientas de Android no los admiten. La APK para Android TV se genera con `flutter build apk --release --target-platform android-arm,android-arm64`. Una sola APK sirve para sistemas de 32 y 64 bits (ARM) con Android 7.0 o superior; muchos televisores usan un sistema de 32 bits aunque su procesador sea de 64. Requiere el SDK de Android, NDK y Java 17. El lanzador incluye la categoría Android TV y la app admite listas HTTP. La APK de prueba está firmada con la clave de depuración de este equipo.
 
 ## Páginas de vídeo abiertas
 

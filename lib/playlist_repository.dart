@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:isolate';
 
+import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -114,6 +115,27 @@ class PlaylistRepository {
   }
 
   /// Copia guardada sin decodificar, o null si aún no se ha descargado.
+  /// Huella de las listas y sus copias. Va resumida porque las URL pueden
+  /// llevar credenciales.
+  Future<String> signature(Iterable<PlaylistSource> sources) async {
+    final text = StringBuffer();
+    for (final source in sources) {
+      text.writeln(jsonEncode(
+          [source.name, source.url, await PlaylistCache.stamp(source.url)]));
+    }
+    return sha256.convert(utf8.encode(text.toString())).toString();
+  }
+
+  Future<Map<String, Set<String>>> hiddenOf(
+      Iterable<PlaylistSource> sources) async {
+    final prefs = await SharedPreferences.getInstance();
+    return {
+      for (final source in sources)
+        if (prefs.getStringList('$_hiddenKey.${source.url}') case final urls?)
+          source.url: urls.toSet()
+    };
+  }
+
   Future<CachedPlaylist?> loadRaw(PlaylistSource source) async {
     final prefs = await SharedPreferences.getInstance();
     final data = await PlaylistCache.read(source.url);

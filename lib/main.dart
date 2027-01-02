@@ -16,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'models.dart';
 import 'library_cards.dart';
 import 'link_validator.dart';
+import 'parental_control.dart';
 import 'playlist_repository.dart';
 import 'playlist_cache.dart';
 import 'playlist_parser.dart';
@@ -27,6 +28,8 @@ import 'channel_countries.dart';
 import 'channel_labels.dart';
 import 'combined_channels.dart';
 import 'combined_channels_page.dart';
+import 'fullscreen_video.dart';
+import 'tv_interface.dart';
 import 'video_resolver.dart';
 import 'local_hls.dart';
 import 'video_server_registry.dart';
@@ -94,6 +97,7 @@ Future<void> main() async {
   } catch (_) {
     // Sin carpeta de datos, las listas se guardan en las preferencias.
   }
+  await UiScale.load();
   runApp(const NetfelixApp());
 }
 
@@ -109,6 +113,7 @@ class NetfelixApp extends StatelessWidget {
             brightness: Brightness.dark,
             colorSchemeSeed: const Color(0xffd83336),
             scaffoldBackgroundColor: const Color(0xff141517)),
+        builder: (context, child) => TvInterface(child: child!),
         home: const LibraryPage(),
       );
 }
@@ -151,6 +156,10 @@ class _LibraryPageState extends State<LibraryPage> {
   String? _theme;
   String? _country;
   bool _countriesOpen = false;
+  ParentalControl _parental = ParentalControl.off;
+
+  /// Contraseña aceptada; vale hasta que se sale de la categoría XXX.
+  bool _adultUnlocked = false;
   Timer? _clockTimer;
   int _selected = 0;
   bool _busy = false;
@@ -173,8 +182,10 @@ class _LibraryPageState extends State<LibraryPage> {
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
     final audioLanguages = await AudioLanguageStore().loadAll();
+    final parental = await ParentalControl.load();
     if (mounted) {
       setState(() {
+        _parental = parental;
         _favorites = prefs.getStringList(_favoritesKey)?.toSet() ?? {};
         _themeOverrides = _savedOverrides(prefs.getString(_themesKey));
         _sectionOverrides = _savedOverrides(prefs.getString(_sectionsKey));
@@ -254,9 +265,36 @@ class _LibraryPageState extends State<LibraryPage> {
     try {
       do {
         _unifyAgain = false;
+        final sources = _sources.where((item) => !item.isCatalog).toList();
+        final file = PlaylistCache.unified;
+        final signature =
+            file == null ? '' : await _repository.signature(sources);
+        // Si las listas no han cambiado, vale la unión ya guardada.
+        final saved = file == null || _unified.isNotEmpty
+            ? null
+            : await UnifiedLibrary.restore(
+                file, signature, await _repository.hiddenOf(sources));
+        if (!mounted) return;
+        if (saved != null) {
+          setState(() {
+            _clearCardCaches();
+            _unified = saved;
+          });
+          final pending = <PlaylistSource>[
+            for (final source in sources)
+              if (!PlaylistRepository.isLocalSource(source.url) &&
+                  await PlaylistCache.stamp(source.url) == '-' &&
+                  _downloadAttempts.add(source.url))
+                source
+          ];
+          if (pending.isNotEmpty && await _syncSources(pending) > 0) {
+            _unifyAgain = true;
+          }
+          continue;
+        }
         final cached = <CachedPlaylist>[];
         final missing = <PlaylistSource>[];
-        for (final source in _sources.where((item) => !item.isCatalog)) {
+        for (final source in sources) {
           final raw = await _repository.loadRaw(source);
           if (raw != null) {
             cached.add(raw);
@@ -265,15 +303,15 @@ class _LibraryPageState extends State<LibraryPage> {
             missing.add(source);
           }
         }
-        final cards = await UnifiedLibrary.load(cached);
+        final cards = await UnifiedLibrary.load(cached,
+            snapshot: file, signature: signature);
         if (!mounted) return;
         setState(() {
           _clearCardCaches();
           _unified = cards;
         });
         if (missing.isNotEmpty) {
-          await _syncSources(missing);
-          _unifyAgain = true;
+          if (await _syncSources(missing) > 0) _unifyAgain = true;
         }
       } while (_unifyAgain && mounted);
     } catch (error) {
@@ -285,13 +323,16 @@ class _LibraryPageState extends State<LibraryPage> {
     }
   }
 
-  Future<void> _syncSources(List<PlaylistSource> sources) async {
+  /// Devuelve cuántas listas se han descargado.
+  Future<int> _syncSources(List<PlaylistSource> sources) async {
     final failed = <String>[];
+    var synced = 0;
     for (final source in sources) {
-      if (!mounted) return;
+      if (!mounted) return synced;
       if (!_sources.any((item) => item.url == source.url)) continue;
       try {
         await _repository.sync(source.url);
+        synced++;
       } catch (_) {
         failed.add(source.name);
       }
@@ -300,6 +341,7 @@ class _LibraryPageState extends State<LibraryPage> {
       setState(
           () => _message = 'No se pudieron sincronizar: ${failed.join(', ')}.');
     }
+    return synced;
   }
 
   Future<void> _syncAll() async {
@@ -847,6 +889,7 @@ class _LibraryPageState extends State<LibraryPage> {
         builder: (_) => CombinedChannelsPage(
           sources: _sources,
           repository: _repository,
+          hideAdult: _parental.enabled,
           preferredUrl: _sources.isEmpty ? '' : _sources[_selected].url,
         ),
       ),
@@ -1127,7 +1170,41 @@ class _LibraryPageState extends State<LibraryPage> {
             '';
       });
 
+  bool _isAdult(LibraryCard card) => _themeOf(card) == LibraryTaxonomy.adult;
+
+  /// Las hojas de etiquetas muestran y pueden cambiar los canales XXX.
+  Future<bool> _parentalAllows() async =>
+      !_parental.enabled || await askParentalPassword(context, _parental);
+
+  Future<void> _openAdult(bool compact) async {
+    if (_parental.enabled && !_adultUnlocked) {
+      if (!await askParentalPassword(context, _parental,
+          reason: 'Introduce la contraseña para ver los canales XXX.')) {
+        return;
+      }
+      if (!mounted) return;
+    }
+    setState(() {
+      _adultUnlocked = true;
+      _theme = LibraryTaxonomy.adult;
+      _country = null;
+    });
+    if (compact) Navigator.pop(context);
+  }
+
+  void _openSettings() => Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+          builder: (_) => SettingsPage(
+              control: _parental,
+              onChanged: (value) => setState(() {
+                    _parental = value;
+                    _adultUnlocked = false;
+                    if (_theme == LibraryTaxonomy.adult) _theme = null;
+                  }))));
+
   Future<void> _exportLabels() async {
+    if (!await _parentalAllows()) return;
     try {
       final bytes = Uint8List.fromList(ChannelSheet.encode(
           _unified,
@@ -1153,6 +1230,7 @@ class _LibraryPageState extends State<LibraryPage> {
   }
 
   Future<void> _importLabels() async {
+    if (!await _parentalAllows()) return;
     try {
       final file = await FilePicker.pickFile(
         dialogTitle: 'Importar etiquetas de canales',
@@ -1383,6 +1461,8 @@ class _LibraryPageState extends State<LibraryPage> {
       }
       return _sectionOf(card) == _section;
     }).toList();
+    if (_theme != LibraryTaxonomy.adult) _adultUnlocked = false;
+    final adultLocked = _parental.enabled && !_adultUnlocked;
     final presentThemes = <String>{};
     final countryCounts = <String, int>{};
     for (final card in sectionCards) {
@@ -1391,7 +1471,7 @@ class _LibraryPageState extends State<LibraryPage> {
       if (theme != LibraryTaxonomy.other || country.isEmpty) {
         presentThemes.add(theme);
       }
-      if (country.isNotEmpty) {
+      if (country.isNotEmpty && !(adultLocked && _isAdult(card))) {
         countryCounts[country] = (countryCounts[country] ?? 0) + 1;
       }
     }
@@ -1400,6 +1480,7 @@ class _LibraryPageState extends State<LibraryPage> {
       ..sort((a, b) =>
           CombinedChannels.plain(a).compareTo(CombinedChannels.plain(b)));
     final filtered = sectionCards.where((card) {
+      if (adultLocked && _isAdult(card)) return false;
       if (_country != null && _countryOf(card) != _country) return false;
       if (_theme != null && _themeOf(card) != _theme) return false;
       // «Otros» reúne lo que no tiene ni tema ni país.
@@ -1474,6 +1555,22 @@ class _LibraryPageState extends State<LibraryPage> {
                         _countriesOpen ? Icons.expand_less : Icons.expand_more),
                     onTap: () =>
                         setState(() => _countriesOpen = !_countriesOpen),
+                  )
+                else if (item == LibraryTaxonomy.adult)
+                  ListTile(
+                    key: const ValueKey('categoria-XXX'),
+                    dense: true,
+                    selected: _theme == item,
+                    selectedTileColor: const Color(0xff3d3c3e),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(9)),
+                    title: Text(item),
+                    trailing: _parental.enabled
+                        ? Icon(
+                            adultLocked ? Icons.lock_outline : Icons.lock_open,
+                            size: 18)
+                        : null,
+                    onTap: () => _openAdult(compact),
                   )
                 else if (themes.contains(item))
                   _categoryTile(item, item, _theme == item, compact, () {
@@ -1594,6 +1691,10 @@ class _LibraryPageState extends State<LibraryPage> {
                           enabled: _unified.isNotEmpty && !_unifying,
                           child: const Text('Exportar etiquetas de canales…')),
                     ]),
+            IconButton(
+                tooltip: 'Configuración',
+                onPressed: _openSettings,
+                icon: const Icon(Icons.settings_outlined)),
             IconButton(
                 tooltip: 'Servidores de vídeo',
                 onPressed: () => showVideoServerSettings(context),
@@ -2372,6 +2473,14 @@ class _PlayerPageState extends State<PlayerPage> {
   AudioLanguageInfo? _language;
   bool _analyzingLanguage = false;
   String? _analysisStatus;
+  bool _fullscreen = false;
+
+  void _setFullscreen(bool value) {
+    if (_fullscreen == value) return;
+    setState(() => _fullscreen = value);
+    unawaited(
+        value ? defaultEnterNativeFullscreen() : defaultExitNativeFullscreen());
+  }
 
   @override
   void initState() {
@@ -2389,6 +2498,7 @@ class _PlayerPageState extends State<PlayerPage> {
 
   @override
   void dispose() {
+    if (_fullscreen) unawaited(defaultExitNativeFullscreen());
     _playback.dispose();
     super.dispose();
   }
@@ -2432,8 +2542,31 @@ class _PlayerPageState extends State<PlayerPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PopScope(
+        canPop: !_fullscreen,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _setFullscreen(false);
+        },
+        child: _fullscreen
+            ? Scaffold(
+                backgroundColor: Colors.black,
+                body: FullscreenVideo(
+                  video: _playback.surface(controls: false),
+                  status: _status,
+                  onPlayPause: () => unawaited(_playback.player.playOrPause()),
+                  onExit: () => _setFullscreen(false),
+                ))
+            : _buildPage(context),
+      );
+
+  Widget _buildPage(BuildContext context) => Scaffold(
         appBar: AppBar(title: Text(widget.entry.name), actions: [
+          IconButton(
+            autofocus: true,
+            tooltip: 'Pantalla completa',
+            icon: const Icon(Icons.fullscreen),
+            onPressed: () => _setFullscreen(true),
+          ),
           IconButton(
             tooltip: 'Añadir servidor compatible',
             icon: const Icon(Icons.dns_outlined),
@@ -2572,7 +2705,7 @@ class _LivePlayback {
 
   String get analysisUrl => _resolved?.uri.toString() ?? url;
 
-  Widget surface() => _unsupported
+  Widget surface({bool controls = true}) => _unsupported
       ? Center(
           child: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -2582,7 +2715,9 @@ class _LivePlayback {
               icon: const Icon(Icons.refresh),
               label: const Text('Reintentar'))
         ])))
-      : Video(controller: video);
+      : Video(
+          controller: video,
+          controls: controls ? AdaptiveVideoControls : NoVideoControls);
   void retry() {
     if (_disposed) return;
     _retryTimer?.cancel();
